@@ -1,0 +1,543 @@
+<meta charset="utf-8">
+<title>FridgeChef</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a kitchen-counter sidebar (what you have, what you can eat) beside a stack of recipe cards ranked for you. */
+:root {
+  --cream: #FAF0E2;        /* page */
+  --paper: #FFF9F1;        /* cards */
+  --blush: #F8CBC2;        /* missing ingredients, soft fills */
+  --rose: #BC5E56;         /* accent */
+  --olive: #6E6B3D;        /* you have it / good */
+  --plum: #403038;         /* ink */
+  --wine: #40141E;         /* headings, strong ink */
+  --line: #E8D7C6;
+  --muted: #7A6670;
+  --blush-ink: #6B2A2A;
+  --olive-soft: #E7E4CF;
+  --rose-soft: #F6DDD6;
+  --shadow: 0 1px 0 rgba(64,20,30,.04), 0 8px 24px -16px rgba(64,20,30,.25);
+  --f-display: "Young Serif", Georgia, "Times New Roman", serif;
+  --f-body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --r: 14px;
+  --block-a: #F8CBC2;      /* hero brand block */
+  --block-b: #E7E4CF;      /* hero art block */
+  --block-c: #F3E2BE;      /* third tile */
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --cream: #1E1014; --paper: #2A161C; --blush: #5A2A2E; --rose: #E08A80; --olive: #B8B47A;
+  --plum: #EADCD3; --wine: #FAF0E2; --line: #43282F; --muted: #B59FA6; --blush-ink: #F8CBC2;
+  --olive-soft: #34321F; --rose-soft: #4A2228; --shadow: 0 1px 0 rgba(0,0,0,.2), 0 10px 26px -18px rgba(0,0,0,.8); --block-a: #4A2228; --block-b: #2F2E1F; --block-c: #3D3320; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --cream: #1E1014; --paper: #2A161C; --blush: #5A2A2E; --rose: #E08A80; --olive: #B8B47A;
+  --plum: #EADCD3; --wine: #FAF0E2; --line: #43282F; --muted: #B59FA6; --blush-ink: #F8CBC2;
+  --olive-soft: #34321F; --rose-soft: #4A2228; --shadow: 0 1px 0 rgba(0,0,0,.2), 0 10px 26px -18px rgba(0,0,0,.8); --block-a: #4A2228; --block-b: #2F2E1F; --block-c: #3D3320; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--cream); color: var(--plum); font-family: var(--f-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 48px; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--rose); outline-offset: 2px; }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 28px; }
+
+/* ---- site shell: nav, hero, feature tiles, faded fridge behind everything ---- */
+body::before { content: ""; position: fixed; right: -80px; bottom: -60px; width: min(720px, 90vw); aspect-ratio: 520 / 560;
+  background: var(--fridge-bg, none) no-repeat center / contain; opacity: .07; pointer-events: none; z-index: 0; }
+.wrap { position: relative; z-index: 1; grid-template-columns: minmax(0, 1fr); }
+.wrap > *, .tile { min-width: 0; }
+#fridge-art { display: none !important; }
+.nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.logo { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--wine); font-weight: 700; letter-spacing: .16em; font-size: 14px; }
+.logo svg { width: 34px; height: 34px; color: var(--olive); }
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.links a { color: var(--plum); text-decoration: none; font-weight: 700; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; }
+.links a:hover { color: var(--rose); }
+.links i { width: 5px; height: 5px; border-radius: 50%; background: var(--olive); display: inline-block; }
+.hero { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(20px, 4vw, 48px);
+  background: var(--block-a); border-radius: 22px; box-shadow: var(--shadow); padding: clamp(22px, 4vw, 44px); }
+@media (max-width: 680px) { .hero { grid-template-columns: minmax(0, 1fr); } }
+.hero-brand { display: grid; gap: 12px; }
+.hero > .mark { width: clamp(96px, 13vw, 150px); height: auto; color: var(--olive); }
+.hero-brand .eyebrow { font-weight: 700; letter-spacing: .2em; font-size: 13px; color: var(--olive); margin: 0; }
+.hero-brand h1 { font-family: var(--f-display); font-weight: 400; font-size: clamp(30px, 4vw, 46px); line-height: 1.08; color: var(--wine); margin: 0; text-wrap: balance; }
+.hero-brand p { margin: 0; max-width: 56ch; color: var(--plum); }
+.cta { justify-self: start; display: inline-block; background: var(--wine); color: var(--cream); text-decoration: none; font-weight: 600; padding: 11px 20px; border-radius: 999px; }
+.cta:hover { background: var(--rose); }
+.prov { font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); letter-spacing: .02em; margin: 0; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; scroll-margin-top: 16px; }
+@media (max-width: 900px) { .tiles { grid-template-columns: minmax(0, 1fr); } }
+.tile { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 4px 14px; align-items: start; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+.tile-art { grid-row: span 2; width: 72px; height: 72px; border-radius: 12px; display: grid; place-items: center; }
+.tile-art svg { width: 70%; height: auto; }
+.tile h3 { font-family: var(--f-display); font-weight: 400; font-size: 18px; color: var(--wine); margin: 2px 0 0; }
+.tile p { margin: 0; color: var(--plum); font-size: 13.5px; }
+.section-title { font-family: var(--f-display); font-weight: 400; font-size: 28px; color: var(--wine); margin: 0; }
+#app, #how, #data { scroll-margin-top: 16px; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+aside.kitchen { display: grid; gap: 18px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); padding: 20px; box-shadow: var(--shadow); position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); }
+@media (max-width: 900px) { aside.kitchen { position: static; } }
+.sec { display: grid; gap: 8px; }
+.sec + .sec { border-top: 1px dashed var(--line); padding-top: 16px; }
+.lbl { font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.lbl small { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; }
+.hint { font-size: 12.5px; color: var(--muted); margin: 0; }
+
+.search { position: relative; }
+.search input { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--cream); }
+.search input::placeholder { color: var(--muted); }
+.sugg { position: absolute; left: 0; right: 0; top: calc(100% + 4px); background: var(--paper); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); z-index: 20; max-height: 260px; overflow: auto; padding: 4px; }
+.sugg button { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 7px 10px; border-radius: 7px; cursor: pointer; }
+.sugg button:hover, .sugg button.on { background: var(--rose-soft); }
+.sugg small { color: var(--muted); font-family: var(--f-mono); font-size: 11px; white-space: nowrap; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--cream); border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 13px; }
+.chip button { border: 0; background: none; cursor: pointer; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); padding: 0; }
+.chip button:hover { background: var(--rose-soft); color: var(--wine); }
+.chip svg { width: 13px; height: 13px; }
+.loved .chip { border-radius: 10px; padding-left: 10px; max-width: 100%; }
+.loved .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.seg { display: flex; flex-wrap: wrap; gap: 4px; background: var(--cream); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.seg button { flex: 1 1 auto; border: 0; background: none; border-radius: 7px; padding: 6px 10px; cursor: pointer; font-size: 13.5px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--paper); color: var(--wine); font-weight: 600; box-shadow: 0 1px 3px rgba(64,20,30,.15); }
+.checks { display: flex; flex-wrap: wrap; gap: 6px; }
+.checks label { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; font-size: 13px; cursor: pointer; background: var(--cream); }
+.checks input { accent-color: var(--rose); margin: 0; }
+.checks label:has(input:checked) { border-color: var(--rose); background: var(--rose-soft); color: var(--wine); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--cream); }
+.buy { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.buy button { border: 1px solid var(--line); background: var(--cream); border-radius: 10px; padding: 8px 4px; cursor: pointer; display: grid; line-height: 1.2; }
+.buy button b { font-family: var(--f-display); font-weight: 400; font-size: 20px; color: var(--wine); }
+.buy button small { font-size: 11px; color: var(--muted); }
+.buy button[aria-pressed="true"] { border-color: var(--rose); background: var(--rose-soft); }
+.linkbtn { border: 0; background: none; color: var(--rose); cursor: pointer; padding: 0; font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
+
+main.results { display: grid; gap: 14px; min-width: 0; }
+.status { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 16px; }
+.status h2 { font-family: var(--f-display); font-weight: 400; font-size: 24px; color: var(--wine); margin: 0; text-wrap: balance; }
+.status p { margin: 0; color: var(--muted); font-size: 13.5px; }
+.notice { border: 1px solid var(--line); border-left: 4px solid var(--rose); background: var(--paper); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; font-size: 14px; }
+.notice.calm { border-left-color: var(--olive); }
+.notice .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { border: 1px solid var(--rose); background: var(--rose-soft); color: var(--wine); border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+.pill:hover { background: var(--blush); }
+
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: 16px 18px; display: grid; gap: 10px; min-width: 0; }
+.card-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.rank { font-family: var(--f-display); font-size: 22px; color: var(--rose); line-height: 1.1; min-width: 1.4em; font-variant-numeric: tabular-nums; }
+.card h3 { margin: 0; font-family: var(--f-display); font-weight: 400; font-size: 19px; line-height: 1.25; color: var(--wine); text-wrap: balance; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-family: var(--f-mono); font-size: 12px; color: var(--muted); margin-top: 4px; }
+.have { text-align: right; display: grid; gap: 4px; justify-items: end; }
+.have b { font-family: var(--f-display); font-weight: 400; font-size: 20px; color: var(--olive); line-height: 1; font-variant-numeric: tabular-nums; }
+.have small { font-size: 11px; color: var(--muted); }
+.meter { width: 88px; height: 6px; background: var(--blush); border-radius: 3px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--olive); }
+.why { font-size: 13.5px; color: var(--plum); margin: 0; }
+.why em { font-style: normal; color: var(--wine); font-weight: 600; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.t { font-size: 12.5px; border-radius: 999px; padding: 2px 10px; border: 1px solid transparent; }
+.t.miss { background: var(--blush); color: var(--blush-ink); }
+.t.miss span { opacity: .8; }
+.t.use { background: var(--olive-soft); color: var(--olive); border-color: var(--olive); font-weight: 600; }
+.t.ok { color: var(--muted); padding-left: 0; }
+.card-foot { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; justify-content: space-between; border-top: 1px dashed var(--line); padding-top: 10px; }
+.crit { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.crit span { font-size: 12px; color: var(--muted); }
+.ghost { border: 1px solid var(--line); background: var(--cream); border-radius: 999px; padding: 4px 11px; font-size: 12.5px; cursor: pointer; }
+.ghost:hover { border-color: var(--rose); color: var(--wine); }
+details.more summary { cursor: pointer; font-size: 13px; color: var(--rose); list-style: none; }
+details.more summary::-webkit-details-marker { display: none; }
+details.more[open] summary { margin-bottom: 8px; }
+.detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 18px; font-size: 13.5px; }
+@media (max-width: 640px) { .detail { grid-template-columns: minmax(0, 1fr); } .card-head { grid-template-columns: auto minmax(0, 1fr); } .have { grid-column: 2; justify-items: start; text-align: left; } }
+.detail h4 { margin: 0 0 6px; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.detail ul, .detail ol { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.detail li.no { color: var(--blush-ink); }
+.detail a { color: var(--rose); }
+.empty { text-align: center; padding: 40px 16px; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--r); }
+footer.foot { font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; display: grid; gap: 4px; }
+.loading { padding: 60px 0; text-align: center; color: var(--muted); font-family: var(--f-mono); font-size: 13px; }
+@media (prefers-reduced-motion: no-preference) { .card { animation: rise .25s ease both; } @keyframes rise { from { opacity: .4; transform: translateY(4px); } to { opacity: 1; transform: none; } } }
+</style>
+
+<div class="wrap">
+  <nav class="nav" aria-label="Site">
+    <a class="logo" href="#app"><svg viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><circle cx="100" cy="100" r="88"/><rect x="72" y="42" width="56" height="100" rx="10"/><line x1="72" y1="76" x2="128" y2="76"/><line x1="84" y1="54" x2="84" y2="64"/><line x1="84" y1="88" x2="84" y2="106"/></g></svg>FRIDGECHEF</a>
+    <div class="links"><a href="#app">Find recipes</a><i aria-hidden="true"></i><a href="#data">About the data</a></div>
+  </nav>
+
+  <section class="hero" aria-label="FridgeChef">
+      <svg class="mark" viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="100" cy="100" r="90"/>
+        <rect x="74" y="40" width="52" height="98" rx="10"/><line x1="74" y1="74" x2="126" y2="74"/><line x1="85" y1="52" x2="85" y2="62"/><line x1="85" y1="86" x2="85" y2="104"/>
+        <path d="M40 138 L58 98 L70 104 Z"/><path d="M62 98 L58 84 M65 101 L72 88 M68 103 L80 95"/>
+        <path d="M136 132 C136 104 152 90 170 88 C170 112 158 128 136 132 Z"/><path d="M139 129 L160 101"/>
+        <circle cx="100" cy="160" r="14"/><path d="M93 146 L100 151 L107 146"/>
+        <circle cx="56" cy="62" r="8"/><circle cx="146" cy="58" r="6"/><path d="M140 158 q8 -10 18 -6"/><path d="M44 104 q-6 -10 2 -18"/>
+      </g></svg>
+    <div class="hero-brand">
+      <h1>Cook what you love with what you already have.</h1>
+      <a class="cta" href="#app">Find recipes</a>
+      <p class="prov" id="prov">Loading Food.com data…</p>
+    </div>
+  </section>
+  <svg id="fridge-art" hidden viewBox="0 0 520 560" role="img" aria-label="An open fridge stocked with milk, jam, cheese, tomatoes, eggs, lettuce and carrots">
+        <ellipse cx="290" cy="534" rx="220" ry="14" fill="#40141E" opacity=".14"/>
+        <rect x="110" y="30" width="272" height="492" rx="24" fill="#FFF9F1" stroke="#40141E" stroke-width="4"/>
+        <rect x="126" y="46" width="240" height="460" rx="14" fill="#F3E7DA"/>
+        <rect x="146" y="104" width="92" height="38" rx="6" fill="#DCE6E4" stroke="#40141E" stroke-width="3"/>
+        <path d="M176 104 V142 M207 104 V142" stroke="#40141E" stroke-width="3"/>
+        <rect x="258" y="94" width="86" height="48" rx="8" fill="#F8CBC2" stroke="#40141E" stroke-width="3"/>
+        <rect x="252" y="84" width="98" height="14" rx="5" fill="#BC5E56" stroke="#40141E" stroke-width="3"/>
+        <rect x="126" y="156" width="240" height="8" fill="#E2D3C6" stroke="#40141E" stroke-width="3"/>
+        <path d="M146 192 L169 170 L192 192 Z" fill="#EDE3D7" stroke="#40141E" stroke-width="3" stroke-linejoin="round"/>
+        <rect x="146" y="192" width="46" height="74" fill="#FFFDF8" stroke="#40141E" stroke-width="3"/>
+        <rect x="146" y="214" width="46" height="18" fill="#BC5E56"/>
+        <rect x="208" y="220" width="40" height="46" rx="6" fill="#BC5E56" stroke="#40141E" stroke-width="3"/>
+        <rect x="205" y="208" width="46" height="13" rx="3" fill="#6E6B3D" stroke="#40141E" stroke-width="3"/>
+        <path d="M264 266 V236 L340 216 V266 Z" fill="#F2D49B" stroke="#40141E" stroke-width="3" stroke-linejoin="round"/>
+        <circle cx="290" cy="248" r="5" fill="#E3BE72"/><circle cx="318" cy="238" r="6" fill="#E3BE72"/><circle cx="322" cy="256" r="4" fill="#E3BE72"/>
+        <rect x="126" y="266" width="240" height="8" fill="#E2D3C6" stroke="#40141E" stroke-width="3"/>
+        <circle cx="172" cy="324" r="17" fill="#BC5E56" stroke="#40141E" stroke-width="3"/>
+        <circle cx="200" cy="318" r="17" fill="#D0726A" stroke="#40141E" stroke-width="3"/>
+        <circle cx="228" cy="324" r="17" fill="#BC5E56" stroke="#40141E" stroke-width="3"/>
+        <path d="M144 332 Q186 378 256 332 Z" fill="#6E6B3D" stroke="#40141E" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M195 302 l5 4 l5 -4 M167 308 l5 4 l5 -4 M223 308 l5 4 l5 -4" stroke="#6E6B3D" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <rect x="274" y="294" width="26" height="84" rx="8" fill="#8A9A5B" stroke="#40141E" stroke-width="3"/>
+        <rect x="280" y="280" width="14" height="16" rx="3" fill="#6E6B3D" stroke="#40141E" stroke-width="3"/>
+        <ellipse cx="320" cy="362" rx="11" ry="14" fill="#FFFDF8" stroke="#40141E" stroke-width="3"/>
+        <ellipse cx="346" cy="362" rx="11" ry="14" fill="#FFFDF8" stroke="#40141E" stroke-width="3"/>
+        <rect x="126" y="378" width="240" height="8" fill="#E2D3C6" stroke="#40141E" stroke-width="3"/>
+        <circle cx="168" cy="414" r="24" fill="#8A9A5B" stroke="#40141E" stroke-width="3"/>
+        <circle cx="196" cy="406" r="22" fill="#A4B074" stroke="#40141E" stroke-width="3"/>
+        <path d="M250 438 L272 398 L284 404 Z M282 438 L300 400 L312 406 Z" fill="#D9774A" stroke="#40141E" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M274 398 l-4 -12 M278 400 l8 -11 M302 400 l-3 -12 M306 402 l9 -9" stroke="#6E6B3D" stroke-width="3" stroke-linecap="round"/>
+        <rect x="138" y="420" width="216" height="76" rx="10" fill="#F8CBC2" fill-opacity=".75" stroke="#40141E" stroke-width="3"/>
+        <path d="M222 446 H270" stroke="#40141E" stroke-width="4" stroke-linecap="round"/>
+        <path d="M382 34 L488 68 L488 500 L382 518 Z" fill="#FFF9F1" stroke="#40141E" stroke-width="4" stroke-linejoin="round"/>
+        <rect x="402" y="150" width="18" height="62" rx="5" fill="#BC5E56" stroke="#40141E" stroke-width="3"/>
+        <rect x="428" y="158" width="18" height="56" rx="5" fill="#6E6B3D" stroke="#40141E" stroke-width="3"/>
+        <rect x="454" y="166" width="16" height="50" rx="5" fill="#F2D49B" stroke="#40141E" stroke-width="3"/>
+        <path d="M392 208 L480 220 L480 252 L392 244 Z" fill="#F3E7DA" stroke="#40141E" stroke-width="3" stroke-linejoin="round"/>
+        <circle cx="414" cy="340" r="14" fill="#D9774A" stroke="#40141E" stroke-width="3"/>
+        <circle cx="444" cy="342" r="14" fill="#E89464" stroke="#40141E" stroke-width="3"/>
+        <path d="M392 352 L480 360 L480 392 L392 386 Z" fill="#F3E7DA" stroke="#40141E" stroke-width="3" stroke-linejoin="round"/>
+      </svg>
+
+  <div class="layout" id="app">
+    <aside class="kitchen" aria-label="Your kitchen">
+      <div class="sec">
+        <div class="lbl">In your fridge <small><span id="pcount">0</span> items</small></div>
+        <div class="search">
+          <input id="ing-input" type="text" placeholder="Add an ingredient, e.g. spinach" autocomplete="off" aria-label="Add an ingredient">
+          <div class="sugg" id="ing-sugg" hidden></div>
+        </div>
+        <div class="chips" id="pantry"></div>
+        <div><button class="linkbtn" id="clear-pantry" type="button">Clear fridge</button> · <button class="linkbtn" id="sample" type="button">Load example fridge</button></div>
+      </div>
+
+      <div class="sec">
+        <div class="lbl">Diet <small>always applied</small></div>
+        <div class="seg" id="diet" role="group" aria-label="Diet">
+          <button type="button" data-v="any" aria-pressed="true">No rule</button>
+          <button type="button" data-v="veg" aria-pressed="false">Vegetarian</button>
+          <button type="button" data-v="vegan" aria-pressed="false">Vegan</button>
+        </div>
+        <div class="lbl" style="margin-top:6px">Allergies <small>always applied</small></div>
+        <div class="checks" id="avoid">
+          <label><input type="checkbox" id="av-nuts" value="nuts">Nuts</label>
+          <label><input type="checkbox" id="av-dairy" value="dairy">Dairy</label>
+          <label><input type="checkbox" id="av-gluten" value="gluten">Gluten</label>
+          <label><input type="checkbox" id="av-egg" value="egg">Egg</label>
+          <label><input type="checkbox" id="av-shellfish" value="shellfish">Shellfish</label>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="lbl">Willing to buy</div>
+        <div class="buy" id="buy" role="group" aria-label="Missing ingredients allowed">
+          <button type="button" data-v="0" aria-pressed="false"><b>0</b><small>cook now</small></button>
+          <button type="button" data-v="1" aria-pressed="false"><b>1</b><small>item</small></button>
+          <button type="button" data-v="2" aria-pressed="true"><b>2</b><small>items</small></button>
+          <button type="button" data-v="3" aria-pressed="false"><b>3</b><small>items</small></button>
+        </div>
+        <div class="row2">
+          <div class="sec" style="gap:4px"><label class="lbl" for="time">Time</label>
+            <select id="time"><option value="">Any</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 hour</option><option value="120">2 hours</option></select></div>
+          <div class="sec" style="gap:4px;border:0;padding:0"><label class="lbl" for="ningr">Ingredients</label>
+            <select id="ningr"><option value="">Any number</option><option value="5">5 or fewer</option><option value="8">8 or fewer</option><option value="12">12 or fewer</option></select></div>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="lbl">Recipes you love</div>
+        <div class="search">
+          <input id="rec-input" type="text" placeholder="Search 5,000 recipes" autocomplete="off" aria-label="Search recipes you love">
+          <div class="sugg" id="rec-sugg" hidden></div>
+        </div>
+        <div class="chips loved" id="loved"></div>
+        <p class="hint" id="cold-hint"></p>
+      </div>
+    </aside>
+
+    <main class="results" aria-live="polite">
+      <div id="out"><div class="loading">Loading 5,000 recipes…</div></div>
+    </main>
+  </div>
+
+  <footer class="foot" id="data"><div id="foot" style="display:grid;gap:4px"></div></footer>
+</div>
+
+<script>
+(() => {
+const FLAG = { meat: 1, nuts: 2, dairy: 4, gluten: 8, egg: 16, shellfish: 32, veg: 64, vegan: 128 };
+const SMALL = new Set(["a","an","and","the","of","in","with","or","for","to","on","n","de","la","au","a la"]);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const title = s => s.replace(/\s+/g, " ").trim().split(" ").map((w, i) => (i && SMALL.has(w)) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+const cap = s => { s = s.replace(/\s+([,.;:!?])/g, "$1").trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const fmtMin = m => m == null ? "time n/a" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? " " + (m % 60) + " min" : ""}`;
+const ICON = {
+  x: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>'
+};
+
+let D, R, V, VID, logPopMax;
+const S = { pantry: new Set(), diet: "any", avoid: new Set(), buy: 2, time: null, ningr: null, loved: [], ref: null, crit: null };
+
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+                set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+
+function save() { store.set("fridgechef-state", { pantry: [...S.pantry].map(i => V[i]), diet: S.diet, avoid: [...S.avoid], buy: S.buy, time: S.time, ningr: S.ningr, loved: S.loved.map(i => R[i].id) }); }
+
+function loadSample() {
+  const fridge = ["egg", "milk", "butter", "flour", "sugar", "onion", "garlic", "tomato", "cheddar cheese", "chicken breast", "potato", "carrot", "olive oil", "lemon juice", "parmesan cheese", "spinach", "rice", "brown sugar", "baking powder", "baking soda", "vanilla", "banana", "soy sauce", "honey", "pasta", "mozzarella cheese", "bell pepper", "celery", "sour cream", "ginger"];
+  S.pantry = new Set(fridge.map(x => VID.get(x)).filter(x => x != null));
+  const pick = q => R.findIndex(r => r.n.includes(q));
+  S.loved = ["banana banana bread", "chicken parmesan"].map(pick).filter(i => i >= 0).slice(0, 2);
+  if (S.loved.length < 2) S.loved = [0, 3];
+  S.diet = "any"; S.avoid = new Set(); S.buy = 2; S.time = null; S.ningr = null; S.ref = null;
+  S.sample = true;
+}
+
+function restore() {
+  const st = store.get("fridgechef-state");
+  if (!st) { loadSample(); return; }
+  S.pantry = new Set((st.pantry || []).map(x => VID.get(x)).filter(x => x != null));
+  S.diet = st.diet || "any"; S.avoid = new Set(st.avoid || []); S.buy = st.buy ?? 2; S.time = st.time ?? null; S.ningr = st.ningr ?? null;
+  const idIndex = new Map(R.map((r, i) => [r.id, i]));
+  S.loved = (st.loved || []).map(id => idIndex.get(id)).filter(i => i != null);
+}
+
+/* ---------- the recommender ---------- */
+function hardOK(r) {
+  // Indian-style vegetarian: no meat, fish or eggs (Food.com's tag allows eggs)
+  if (S.diet === "veg" && (!(r.f & FLAG.veg) || (r.f & FLAG.egg))) return false;
+  if (S.diet === "vegan" && !(r.f & FLAG.vegan)) return false;
+  for (const a of S.avoid) if (r.f & FLAG[a]) return false;
+  return true;
+}
+function missingOf(r) { return r.g.filter(g => !S.pantry.has(g)); }
+function softOK(r, miss, skip) {
+  if (!skip.has("buy") && miss.length > S.buy) return false;
+  if (!skip.has("time") && S.time != null && (r.m == null || r.m > S.time)) return false;
+  if (!skip.has("ningr") && S.ningr != null && r.k > S.ningr) return false;
+  return true;
+}
+function tasteScores() {
+  // taste = 0.7 x collaborative neighbours (who cooked what) + 0.3 x content neighbours (ingredients, tags)
+  const sc = new Float32Array(R.length), because = new Int32Array(R.length).fill(-1), best = new Float32Array(R.length);
+  for (const l of S.loved) {
+    for (const [j, s] of R[l].cf) { const v = 0.7 * s; sc[j] += v; if (v > best[j]) { best[j] = v; because[j] = l; } }
+    for (const [j, s] of R[l].ct) { const v = 0.3 * s; sc[j] += v; if (v > best[j]) { best[j] = v; because[j] = l; } }
+  }
+  return { sc, because };
+}
+function rank() {
+  const personal = S.loved.length > 0;
+  const { sc, because } = tasteScores();
+  const lovedSet = new Set(S.loved);
+  const rows = [];
+  let hardCount = 0;
+  for (let i = 0; i < R.length; i++) {
+    const r = R[i];
+    if (lovedSet.has(i) || !hardOK(r)) continue;
+    hardCount++;
+    const miss = missingOf(r);
+    const cover = r.g.length ? 1 - miss.length / r.g.length : 1;
+    const prior = Math.log1p(r.p) / logPopMax * (r.r ? r.r / 5 : 0.85);
+    const s = (personal ? sc[i] * 1.0 + 0.08 * prior : prior) + 0.1 * cover;
+    rows.push({ i, r, miss, cover, s, because: because[i] });
+  }
+  rows.sort((a, b) => b.s - a.s);
+  const feasible = rows.filter(x => softOK(x.r, x.miss, new Set()));
+  return { feasible, all: rows, hardCount, personal };
+}
+/* case-based critiquing: recipes similar to a reference, that satisfy the critique */
+const CRIT = {
+  quicker: { label: "quicker", ok: (r, ref) => r.m != null && ref.m != null && r.m <= ref.m * 0.75 },
+  fewer: { label: "with fewer ingredients", ok: (r, ref) => r.k <= ref.k - 2 },
+  lighter: { label: "lighter", ok: (r, ref) => r.c > 0 && r.c <= ref.c * 0.75 },
+  nomeat: { label: "without meat", ok: r => !(r.f & FLAG.meat) },
+};
+function critiqueList() {
+  const ref = R[S.ref], sim = new Map();
+  const add = (j, s) => { if (j !== S.ref) sim.set(j, Math.max(sim.get(j) || 0, s)); };
+  for (const [j, s] of ref.ct) add(j, s);
+  for (const [j, s] of ref.cf) add(j, 0.8 * s);
+  for (const [j1, s1] of ref.ct.slice(0, 12)) { for (const [j, s] of R[j1].ct) add(j, 0.6 * s1 * s); for (const [j, s] of R[j1].cf) add(j, 0.5 * s1 * s); }
+  const c = CRIT[S.crit];
+  return [...sim].map(([j, s]) => ({ i: j, r: R[j], s })).filter(x => hardOK(x.r) && c.ok(x.r, ref))
+    .sort((a, b) => b.s - a.s).slice(0, 5).map(x => { const miss = missingOf(x.r); return { ...x, miss, cover: x.r.g.length ? 1 - miss.length / x.r.g.length : 1, because: S.ref }; });
+}
+
+/* ---------- rendering ---------- */
+const $ = id => document.getElementById(id);
+function renderPantry() {
+  $("pcount").textContent = S.pantry.size;
+  const items = [...S.pantry].sort((a, b) => V[a].localeCompare(V[b]));
+  $("pantry").innerHTML = items.length ? items.map(g => `<span class="chip">${esc(V[g])}<button type="button" data-rm="${g}" aria-label="Remove ${esc(V[g])}">${ICON.x}</button></span>`).join("") : '<p class="hint">Your fridge is empty. Add what you have.</p>';
+}
+function renderLoved() {
+  $("loved").innerHTML = S.loved.map(i => `<span class="chip"><span>${esc(title(R[i].n))}</span><button type="button" data-unlove="${i}" aria-label="Remove ${esc(title(R[i].n))}">${ICON.x}</button></span>`).join("");
+  $("cold-hint").textContent = S.loved.length ? "" : "Pick 2 or 3 to personalise.";
+}
+function renderControls() {
+  document.querySelectorAll("#diet button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === S.diet));
+  document.querySelectorAll("#buy button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.v === S.buy));
+  document.querySelectorAll("#avoid input").forEach(c => c.checked = S.avoid.has(c.value));
+  $("time").value = S.time ?? ""; $("ningr").value = S.ningr ?? "";
+}
+
+function card(x, n) {
+  const r = x.r, have = r.g.length - x.miss.length;
+  const missTags = x.miss.map(g => `<span class="t miss" title="Missing">${esc(V[g])}</span>`).join("");
+  const why = x.because >= 0 && (S.loved.includes(x.because) || S.ref === x.because)
+    ? (S.ref === x.because ? `Similar to <em>${esc(title(R[x.because].n))}</em>, but ${CRIT[S.crit].label}.` : `Because you love <em>${esc(title(R[x.because].n))}</em>.`)
+    : "Popular with Food.com cooks.";
+  const rawOK = new Set(r.g.filter(g => S.pantry.has(g)).map(g => V[g]));
+  const url = `https://www.food.com/recipe/${slug(r.n)}-${r.id}`;
+  return `<article class="card">
+    <div class="card-head">
+      <div class="rank">${n}</div>
+      <div><h3>${esc(title(r.n))}</h3>
+        <div class="facts"><span>${fmtMin(r.m)}</span><span>${r.k} ingredients</span>${r.r ? `<span>★ ${r.r.toFixed(1)} · ${r.p} reviews</span>` : ""}</div></div>
+      <div class="have"><b>${have}/${r.g.length}</b><div class="meter" aria-hidden="true"><i style="width:${Math.round(x.cover * 100)}%"></i></div><small>${x.miss.length ? `need ${x.miss.length} more` : "cook it now"}</small></div>
+    </div>
+    <p class="why">${why}</p>
+    ${x.miss.length ? `<div class="tags">${missTags}</div>` : ""}
+    <div class="card-foot">
+      <div class="crit"><span>Like this, but</span>
+        <button type="button" class="ghost" data-crit="quicker" data-ref="${x.i}">quicker</button>
+        <button type="button" class="ghost" data-crit="fewer" data-ref="${x.i}">fewer ingredients</button>
+        <button type="button" class="ghost" data-crit="lighter" data-ref="${x.i}">lighter</button>
+        ${r.f & FLAG.meat ? `<button type="button" class="ghost" data-crit="nomeat" data-ref="${x.i}">no meat</button>` : ""}
+      </div>
+      <button type="button" class="ghost" data-love="${x.i}">${S.loved.includes(x.i) ? "Loved" : "I love this"}</button>
+    </div>
+    <details class="more"><summary>Ingredients and method</summary>
+      <div class="detail">
+        <div><h4>Ingredients</h4><ul>${r.ri.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>
+        <div><h4>Method</h4><ol>${r.st.map(t => `<li>${esc(cap(t))}</li>`).join("")}</ol><p style="margin:10px 0 0"><a href="${url}" target="_blank" rel="noopener">Open on Food.com</a></p></div>
+      </div></details>
+  </article>`;
+}
+
+function render() {
+  renderPantry(); renderLoved(); renderControls();
+  const out = $("out");
+  if (S.ref != null) {
+    const list = critiqueList(), ref = R[S.ref];
+    out.innerHTML = `<div class="status"><h2>Like ${esc(title(ref.n))}, but ${CRIT[S.crit].label}</h2><p>${fmtMin(ref.m)} · ${ref.k} ingredients</p></div>
+      <div class="notice calm"><div>The closest recipes that match your change.</div><div class="acts"><button type="button" class="pill" id="back">Back to my recommendations</button></div></div>
+      ${list.length ? list.map((x, k) => card(x, k + 1)).join("") : `<div class="empty">No similar recipe meets that change and your diet rules. Try another change.</div>`}`;
+    $("back").onclick = () => { S.ref = null; render(); };
+    return;
+  }
+  const { feasible } = rank();
+  const top = feasible.slice(0, 5);
+  const nowCount = feasible.filter(x => x.miss.length === 0).length;
+  const rules = [S.diet !== "any" ? (S.diet === "veg" ? "vegetarian" : "vegan") : null, ...[...S.avoid].map(a => "no " + a)].filter(Boolean);
+  let html = `<div class="status"><h2>${feasible.length ? `Your top ${top.length}` : "Nothing fits yet"}</h2>
+    <p>${feasible.length.toLocaleString()} recipes fit · ${nowCount} ready to cook</p></div>`;
+  if (S.sample) html += `<div class="notice calm"><div><strong>Example fridge.</strong> Replace it with yours.</div></div>`;
+  if (feasible.length < 5) {
+    html += `<div class="notice"><div>Only ${feasible.length} recipe${feasible.length === 1 ? "" : "s"} fit. Add more to your fridge or allow more items to buy.</div></div>`;
+  }
+  html += top.length ? top.map((x, k) => card(x, k + 1)).join("") : "";
+  out.innerHTML = html;
+}
+
+/* ---------- search boxes ---------- */
+function setupSearch(inputId, listId, find, pick) {
+  const inp = $(inputId), box = $(listId); let items = [], on = -1;
+  const draw = () => { box.innerHTML = items.map((it, k) => `<button type="button" class="${k === on ? "on" : ""}" data-k="${k}"><span>${esc(it.label)}</span><small>${esc(it.meta)}</small></button>`).join(""); box.hidden = !items.length; };
+  inp.addEventListener("input", () => { items = find(inp.value.trim().toLowerCase()); on = items.length ? 0 : -1; draw(); });
+  inp.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown") { on = Math.min(on + 1, items.length - 1); draw(); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { on = Math.max(on - 1, 0); draw(); e.preventDefault(); }
+    else if (e.key === "Enter" && on >= 0) { pick(items[on]); inp.value = ""; items = []; draw(); e.preventDefault(); }
+    else if (e.key === "Escape") { items = []; draw(); }
+  });
+  box.addEventListener("mousedown", e => { const b = e.target.closest("button"); if (!b) return; e.preventDefault(); pick(items[+b.dataset.k]); inp.value = ""; items = []; draw(); inp.focus(); });
+  inp.addEventListener("blur", () => setTimeout(() => { items = []; draw(); }, 120));
+}
+
+function changed() { S.sample = false; S.ref = null; save(); render(); }
+
+function wire() {
+  setupSearch("ing-input", "ing-sugg", q => {
+    if (!q) return [];
+    const out = [];
+    for (let i = 0; i < V.length && out.length < 8; i++) if (!S.pantry.has(i) && V[i].startsWith(q)) out.push(i);
+    for (let i = 0; i < V.length && out.length < 8; i++) if (!S.pantry.has(i) && !V[i].startsWith(q) && V[i].includes(q)) out.push(i);
+    return out.map(i => ({ v: i, label: V[i], meta: `in ${D.vcount[i]} recipes` }));
+  }, it => { S.pantry.add(it.v); changed(); });
+  setupSearch("rec-input", "rec-sugg", q => {
+    if (q.length < 2) return [];
+    const out = [];
+    for (let i = 0; i < R.length && out.length < 8; i++) if (!S.loved.includes(i) && R[i].n.includes(q)) out.push(i);
+    return out.map(i => ({ v: i, label: title(R[i].n), meta: `${R[i].p} reviews` }));
+  }, it => { S.loved.push(it.v); changed(); });
+
+  document.addEventListener("click", e => {
+    const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.rm) { const g = +t.dataset.rm; S.pantry.delete(g); changed(); }
+    else if (t.dataset.unlove) { S.loved = S.loved.filter(i => i !== +t.dataset.unlove); changed(); }
+    else if (t.dataset.love) { const i = +t.dataset.love; if (!S.loved.includes(i)) { S.loved.push(i); changed(); } }
+    else if (t.dataset.crit) { S.crit = t.dataset.crit; S.ref = +t.dataset.ref; render(); window.scrollTo({ top: $("out").getBoundingClientRect().top + window.scrollY - 20, behavior: "smooth" }); }
+    else if (t.closest("#diet")) { S.diet = t.dataset.v; changed(); }
+    else if (t.closest("#buy")) { S.buy = +t.dataset.v; changed(); }
+  });
+  document.querySelectorAll("#avoid input").forEach(c => c.addEventListener("change", () => { c.checked ? S.avoid.add(c.value) : S.avoid.delete(c.value); changed(); }));
+  $("time").addEventListener("change", e => { S.time = e.target.value ? +e.target.value : null; changed(); });
+  $("ningr").addEventListener("change", e => { S.ningr = e.target.value ? +e.target.value : null; changed(); });
+  $("clear-pantry").onclick = () => { S.pantry.clear(); changed(); };
+  $("sample").onclick = () => { loadSample(); save(); render(); };
+}
+
+// reuse the hero's fridge illustration as a faded background behind the whole page
+try {
+  const art = document.getElementById("fridge-art");
+  const svg = new XMLSerializer().serializeToString(art).replace(/ hidden(="[^"]*")?/, "").replace(/<svg /, '<svg xmlns="http://www.w3.org/2000/svg" ').replace(/xmlns="http:\/\/www\.w3\.org\/2000\/svg" xmlns="http:\/\/www\.w3\.org\/2000\/svg"/, 'xmlns="http://www.w3.org/2000/svg"');
+  document.documentElement.style.setProperty("--fridge-bg", `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+} catch (e) {}
+
+fetch("data.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(data => {
+  D = data; R = D.recipes; V = D.vocab; VID = new Map(V.map((v, i) => [v, i]));
+  logPopMax = Math.log1p(Math.max(...R.map(r => r.p)));
+  const m = D.meta;
+  $("prov").textContent = `${m.n_recipes.toLocaleString()} real Food.com recipes`;
+  $("foot").innerHTML = `<div>Data: Food.com Recipes and User Interactions (Majumder et al., 2019). Always check labels if an allergy is serious.</div>`;
+  restore(); wire(); render();
+}).catch(err => { $("out").innerHTML = `<div class="empty">The recipe data could not load (${esc(err.message)}). Reload the page to try again.</div>`; });
+})();
+</script>
