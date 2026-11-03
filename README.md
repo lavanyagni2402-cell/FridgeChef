@@ -27,19 +27,6 @@ The scripts read `data/RAW_recipes.csv.gz` and `data/RAW_interactions.csv.gz`; g
 pip install numpy pandas scipy scikit-learn implicit scikit-surprise torch
 ```
 
-## Run (from `src/`)
-
-| Step | Command | What it does | Output |
-| --- | --- | --- | --- |
-| 1 | `python prep.py` | cleaning, ingredient normalisation, diet/allergen labels, 10-core, temporal split | `processed/` |
-| 2 | `python tune.py User-kNN Item-kNN PureSVD Content NeuMF` and `python tune.py ALS BPR` | hyper-parameters on a validation split from train only | `results/tuning_*.json` |
-| 3 | `python exp_rating.py` | RMSE/MAE, normalisation, missing-value strategies | `results/exp_rating.json` |
-| 4 | `python exp_main.py` | top-10 ranking: 8 base models + 6 hybrid designs | `results/exp_main.json` |
-| 5 | `python exp_fridge.py` | pantry-aware ranking, diet personas, relaxation, use-it-up, swaps, critiquing | `results/exp_fridge.json` |
-| 6 | `python exp_coldstart.py` | cold start and the switching threshold | `results/exp_coldstart.json` |
-| 7 | `python exp_shilling.py` | push attacks and a detection-based defence | `results/exp_shilling.json` |
-| 8 | `python export_app.py` | data for the web prototype | `app/data.json` |
-
 ## Web prototype
 
 `app/index.html` + `app/data.json`. Open it through a local server (browsers block `fetch` from
