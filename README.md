@@ -10,6 +10,22 @@ and that are safe for your diet and allergies. It is a **pipelined (cascade) hyb
    content-based profiles for new users (switching hybrid).
 4. **Context re-ranking** — use-it-up mode boosts recipes that use expiring food.
 
+## Results
+
+Trained on about 249,000 interactions (filtered from 1.1 million) and tested on 7,450 users.
+
+| Model | Precision@10 | Hit rate@10 | Precision vs. popularity |
+|---|---|---|---|
+| **Weighted hybrid** | 0.0164 | 0.144 | +13.9% |
+| Cascade hybrid | 0.0164 | 0.143 | +13.7% |
+| User-kNN | 0.0161 | 0.140 | +11.5% |
+| Popularity | 0.0144 | 0.127 | baseline |
+
+- **Diet and allergy safety:** for vegan users, 97.7% of taste-only recommendations broke the diet rules. With the safety filter, none did.
+- **Fake reviews:** the detector caught 99.8% of simulated fake profiles.
+
+Full numbers for every model are in `results/`.
+
 ## Data
 
 Food.com Recipes and User Interactions (Majumder et al., 2019), from Kaggle:
@@ -43,5 +59,5 @@ cd app && python -m http.server 8000   # then open http://localhost:8000
 | `src/models.py` | Popularity, User-kNN, Item-kNN, PureSVD, ALS, BPR-MF, NeuMF (PyTorch), Content-based TF-IDF |
 | `src/hybrids.py` | weighted, switching, mixed, cascade, feature combination, feature augmentation, meta-level |
 | `src/fridge.py` | `Kitchen` (pantry coverage, constraints, relaxation, explanations), ingredient swaps (PPMI + SVD), case-based critiquing |
-| `src/exp_*.py` | the experiments listed above |
+| `src/exp_*.py` | the experiments (results are in results/) |
 | `src/export_app.py` | builds the prototype's data file |
